@@ -321,3 +321,14 @@ puede no coincidir con el contrato real de la API OData V2 expuesta en
 un sistema Private Edition específico — siempre validar la key real
 contra el comportamiento observado en el sistema, no solo contra
 documentación externa.
+
+## Ajuste — `iv_category` se conserva como OPTIONAL en `UPDATE_INFO_RECORD`
+
+Corrección sobre el commit anterior: Eli pidió no eliminar el
+parámetro `iv_category` de `UPDATE_INFO_RECORD` para no romper otros
+llamadores que ya lo estén enviando. Se restauró como
+`iv_category TYPE string OPTIONAL` en la firma (y `UPSERT_INFO_RECORD`
+lo sigue pasando igual que antes), pero **a propósito no se usa** para
+construir `lv_uri` — la key de la URI del PATCH sigue siendo de 3
+campos (`PurchasingInfoRecord`, `PurchasingOrganization`, `Plant`),
+por la razón explicada en la entrada anterior del README.

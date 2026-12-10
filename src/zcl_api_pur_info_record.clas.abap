@@ -517,6 +517,7 @@ CLASS zcl_api_pur_info_record DEFINITION
                 iv_netpr                TYPE string OPTIONAL
                 iv_mwskz                TYPE string OPTIONAL
                 iv_isdeleted            TYPE abap_bool OPTIONAL
+                iv_category             TYPE string OPTIONAL
       RETURNING VALUE(rt_error)         TYPE tt_error.
 
 
@@ -765,7 +766,9 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
     " es parte de la key aqui (se probo agregarlo y el gateway
     " respondio /IWBEP/CM_MGW_RT/022 "Please check key fields of URI
     " and payload"; sin ese campo, la entidad se resuelve
-    " correctamente).
+    " correctamente). IV_CATEGORY se deja en la firma como OPTIONAL
+    " para no romper otros llamadores que ya lo esten enviando, pero
+    " a proposito no se usa para construir LV_URI.
     DATA(lv_uri) = |{ c_uri_org_plant }(PurchasingInfoRecord='{ iv_purchasinginforecord }',| &&
                    |PurchasingOrganization='{ iv_ekorg }',Plant='{ iv_werks }')|.
 
@@ -836,6 +839,7 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
         iv_aplfz                = ls_org_plan-materialplanneddeliverydurn
         iv_netpr                = ls_org_plan-netpriceamount
         iv_mwskz                = ls_org_plan-taxcode
+        iv_category             = ls_org_plan-purchasinginforecordcategory
         iv_isdeleted            = xsdbool( ls_org_plan-ismarkedfordeletion = abap_true ) ).
     ELSE.
       " 2b) No existe se crea registro info
