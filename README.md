@@ -372,3 +372,17 @@ usar blanco `' '` para "estándar", no `'0'`). Queda pendiente
 verificar contra el sistema (SE16/CDS `I_PURCHASINGINFORECORDTP`,
 campo `PurchasingInfoRecordCategory`) cuál es el valor real para cada
 caso de prueba, en vez de asumir `'0'`.
+
+## Confirmación — el valor `'0'` de categoría es correcto (dato real, no asumido)
+
+Eli confirmó con una captura del debugger (estructura
+`TY_INFO_REC_ORG_PLAN_DATA` en tiempo de ejecución) que
+`PURCHASINGINFORECORDCATEGORY = '0'` es el valor real almacenado para
+el registro de prueba usado (`PurchasingOrganization='CR01'`,
+`Plant='CR01'`, etc.), y que la prueba con la key de 4 campos
+(incluyendo categoría) ya le había funcionado antes. Se cierra así la
+duda dejada pendiente en la entrada anterior del README: `'0'` no era
+un valor erróneo del llamador, es el dato real del sistema para ese
+caso. El fix vigente (`PurchasingInfoRecordCategory` como parte de la
+key en `UPDATE_INFO_RECORD`, con 4 campos) es el correcto y coincide
+con la prueba exitosa de Eli.
