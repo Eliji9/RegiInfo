@@ -285,3 +285,39 @@ También se restauró el uso de la constante `c_destination` en los
 llamados a `zcl_api_request=>post_api_service`/`patch_api_service` (en
 el `.txt` subido estaban hardcodeados con el literal `'S4_REG_INFO'`,
 probablemente dejado así durante una prueba puntual).
+
+## Corrección — `PurchasingInfoRecordCategory` no es parte de la key en el PATCH
+
+Al agregar `PurchasingInfoRecordCategory` como cuarto campo de la key
+en la URI del PATCH contra `A_PurgInfoRecdOrgPlantData`, el gateway
+respondió:
+
+```
+{"error":{"code":"/IWBEP/CM_MGW_RT/022",
+"message":{"lang":"es","value":"Please check key fields of URI and payload"},...}}
+```
+
+("compruebe los campos clave de la URI y el payload").
+
+Esto contradice documentación pública del SAP Cloud SDK VDM (que
+sugiere una key compuesta de 4 campos: `PurchasingInfoRecord`,
+`PurchasingInfoRecordCategory`, `PurchasingOrganization`, `Plant`) —
+pero esa documentación corresponde a otra variante de la API (SAP
+Cloud SDK VDM / S/4HANA Cloud Public), no necesariamente al servicio
+OData V2 real `API_INFORECORD_PROCESS_SRV` consumido aquí en Private
+Edition.
+
+La prueba real contra el sistema de Eli es la fuente de verdad: con
+la key de **3 campos** (`PurchasingInfoRecord`, `PurchasingOrganization`,
+`Plant` — sin categoría), el gateway sí resuelve la entidad
+correctamente (la prueba anterior llegó hasta validar el payload,
+fallando solo por el nombre de propiedad `isDeleted`/`IsMarkedForDeletion`,
+lo que confirma que la key de 3 campos es la correcta).
+
+Se revirtió `UPDATE_INFO_RECORD` a la key de 3 campos y se eliminó el
+parámetro `iv_category` (y su paso desde `UPSERT_INFO_RECORD`), que ya
+no se usa. Lección aprendida: la documentación pública de un VDM/SDK
+puede no coincidir con el contrato real de la API OData V2 expuesta en
+un sistema Private Edition específico — siempre validar la key real
+contra el comportamiento observado en el sistema, no solo contra
+documentación externa.
