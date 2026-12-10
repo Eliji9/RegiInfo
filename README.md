@@ -240,3 +240,30 @@ de devolverlo. Resumen de los dos sanitizadores:
   deserializar.
 - `UNQUOTE_JSON_BOOLEANS`: JSON de salida (request) → quita comillas a
   `"true"`/`"false"` para que la API los reciba como booleano real.
+
+## Corrección — `IsDeleted` inválido en `UPDATE_INFO_RECORD` (nodo org/planta)
+
+Error real capturado en el debugger ABAP al hacer PATCH contra
+`A_PurgInfoRecdOrgPlantData` (nodo org/planta) con body
+`{"MaterialPlannedDeliveryDurn":"2","NetPriceAmount":"498.00","TaxCode":"V0","IsDeleted":false}`:
+
+```
+{"error":{"code":"/IWCOR/CX_DS_EP_PROPERTY_ERROR/...",
+"message":{"lang":"es","value":"Eigenschaft 'isDeleted' ist ungültig"},...}}
+```
+
+("la propiedad 'isDeleted' no es válida").
+
+Causa: `IsDeleted` es el nombre de propiedad del indicador de borrado
+en la entidad de **cabecera** `A_PurchasingInfoRecord`. En el nodo de
+**organización/planta** `A_PurgInfoRecdOrgPlantData` (sobre la que
+`UPDATE_INFO_RECORD` hace el PATCH), el campo equivalente se llama
+**`IsMarkedForDeletion`** — ya usado correctamente con ese nombre en el
+`name_mapping` de `CREATE_JSON` y confirmado contra la vista CDS
+liberada `I_PURGINFORECDORGPLANTDATA` (campo `ISMARKEDFORDELETION`).
+
+Se corrigió `UPDATE_INFO_RECORD`: el literal enviado en el PATCH pasó
+de `"IsDeleted"` a `"IsMarkedForDeletion"`. Lección aprendida: aunque
+ambas entidades representan "borrado lógico", cada una tiene su propio
+nombre de propiedad OData — no se puede asumir el mismo nombre solo
+porque el concepto de negocio es el mismo.

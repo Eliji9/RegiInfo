@@ -403,7 +403,7 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
     " ABAP_BOOL (abap_false) ya coincide con el comportamiento
     " deseado ("no borrado"), asi que no hace falta distinguir
     " "no pasado" de "false" en este caso.
-    APPEND |"IsDeleted": { COND string( WHEN iv_isdeleted = abap_true THEN `true` ELSE `false` ) }| TO lt_field.
+    APPEND |"IsMarkedForDeletion": { COND string( WHEN iv_isdeleted = abap_true THEN `true` ELSE `false` ) }| TO lt_field.
 
     DATA(lv_body) = |\{ { concat_lines_of( table = lt_field sep = `, ` ) } \}|.
 
