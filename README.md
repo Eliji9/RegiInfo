@@ -267,3 +267,21 @@ de `"IsDeleted"` a `"IsMarkedForDeletion"`. Lección aprendida: aunque
 ambas entidades representan "borrado lógico", cada una tiene su propio
 nombre de propiedad OData — no se puede asumir el mismo nombre solo
 porque el concepto de negocio es el mismo.
+
+## Sincronización — clase real completa subida por Eli (zcl_api_pur_info_record.txt)
+
+Eli subió al repo el contenido completo y actual de la clase tal como
+está en su sistema real (incluye evolución no reflejada antes aquí:
+`UPDATE_INFO_RECORD` ahora también recibe `iv_category` y arma la key
+del PATCH con `PurchasingInfoRecordCategory` incluida). Se tomó ese
+archivo como fuente de verdad, se aplicó sobre él el fix de
+`IsDeleted` → `IsMarkedForDeletion` (que aún no estaba aplicado ahí) y
+se consolidó todo en `src/zcl_api_pur_info_record.clas.abap`,
+reemplazando la versión previa del repo que había quedado desactualizada.
+El `.txt` temporal se eliminó porque su contenido ya quedó fusionado en
+el `.abap`.
+
+También se restauró el uso de la constante `c_destination` en los
+llamados a `zcl_api_request=>post_api_service`/`patch_api_service` (en
+el `.txt` subido estaban hardcodeados con el literal `'S4_REG_INFO'`,
+probablemente dejado así durante una prueba puntual).
