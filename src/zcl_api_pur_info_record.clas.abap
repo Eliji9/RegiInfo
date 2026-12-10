@@ -576,7 +576,7 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
     DATA(lv_status) = zcl_api_request=>post_api_service(
       EXPORTING iv_data        = lv_json_string
                 iv_uri         = lv_uri
-                iv_destination = c_destination
+                iv_destination = 'S4_REG_INFO'"c_destination
       IMPORTING ev_response    = lv_response
                 ev_error       = lv_error ).
 
@@ -801,7 +801,7 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
     DATA(lv_status) = zcl_api_request=>patch_api_service(
       EXPORTING iv_data        = lv_body
                 iv_uri         = lv_uri
-                iv_destination = c_destination
+                iv_destination = 'S4_REG_INFO'"c_destination
       IMPORTING ev_response    = lv_response
                 ev_error       = lv_error ).
 

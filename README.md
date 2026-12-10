@@ -332,3 +332,12 @@ lo sigue pasando igual que antes), pero **a propósito no se usa** para
 construir `lv_uri` — la key de la URI del PATCH sigue siendo de 3
 campos (`PurchasingInfoRecord`, `PurchasingOrganization`, `Plant`),
 por la razón explicada en la entrada anterior del README.
+
+## Ajuste — destino de nuevo hardcodeado (sin constante)
+
+Eli pidió dejar el destino como estaba en su versión original: el
+literal `'S4_REG_INFO'` directo en `iv_destination` (con
+`c_destination` comentado al lado), en vez de la constante, en los dos
+llamados a `zcl_api_request` (`post_api_service` en
+`CREATE_INFO_RECORD` y `patch_api_service` en `UPDATE_INFO_RECORD`).
+Se revirtió el cambio de limpieza hecho antes.
