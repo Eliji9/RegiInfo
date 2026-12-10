@@ -386,3 +386,35 @@ un valor erróneo del llamador, es el dato real del sistema para ese
 caso. El fix vigente (`PurchasingInfoRecordCategory` como parte de la
 key en `UPDATE_INFO_RECORD`, con 4 campos) es el correcto y coincide
 con la prueba exitosa de Eli.
+
+## Confirmación definitiva — key de 4 campos validada contra `$metadata` real
+
+Se consultó el `$metadata` real del servicio
+(`/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV/$metadata`) y se
+confirmó la definición oficial de la key del `EntityType`:
+
+```xml
+<EntityType Name="A_PurgInfoRecdOrgPlantDataType" ...>
+  <Key>
+    <PropertyRef Name="PurchasingInfoRecord"/>
+    <PropertyRef Name="PurchasingInfoRecordCategory"/>
+    <PropertyRef Name="PurchasingOrganization"/>
+    <PropertyRef Name="Plant"/>
+  </Key>
+```
+
+Esto cierra definitivamente la discusión sobre la key: son 4 campos,
+en ese orden, tal como ya está implementado en `UPDATE_INFO_RECORD`
+desde el commit `97e445f`. Ya no es una suposición ni se basa en
+documentación externa (SDK VDM) — es la definición oficial del
+servicio en el sistema real.
+
+El error `/IWBEP/CM_MGW_RT/022` visto en una prueba anterior con esta
+misma key de 4 campos (y valor de categoría `'0'`, también confirmado
+real vía SE16) no se explica por la estructura de la key ni por el
+valor de categoría — ambos quedaron verificados como correctos. Puede
+deberse a timing/activación (prueba corrida contra una versión
+intermedia del código antes de tener ambos fixes - key de 4 campos +
+`IsMarkedForDeletion` - aplicados juntos). Pendiente: volver a probar
+el PATCH con la versión actual completa de la clase para confirmar si
+el error persiste.
