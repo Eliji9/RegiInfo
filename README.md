@@ -341,3 +341,34 @@ literal `'S4_REG_INFO'` directo en `iv_destination` (con
 llamados a `zcl_api_request` (`post_api_service` en
 `CREATE_INFO_RECORD` y `patch_api_service` en `UPDATE_INFO_RECORD`).
 Se revirtió el cambio de limpieza hecho antes.
+
+## Corrección — el supuesto anterior sobre la key de 3 campos era incorrecto
+
+Se probó quitar `PurchasingInfoRecordCategory` de la key del PATCH
+(dejándola en 3 campos) y el gateway respondió un error de sintaxis
+real:
+
+```
+{"error":{"code":"005056A509B11EE1B9A8FEC11C21778E",
+"message":{"lang":"es","value":"Die Anforderungs-URI enthält ein ungültiges Schlüsselprädikat."}, ...}}
+```
+
+("la URI de la solicitud contiene un predicado de clave no válido").
+
+Esto **confirma que `PurchasingInfoRecordCategory` sí es parte de la
+key** de `A_PurgInfoRecdOrgPlantData` (4 campos: `PurchasingInfoRecord`,
+`PurchasingInfoRecordCategory`, `PurchasingOrganization`, `Plant`),
+coincidiendo con la documentación pública del SAP Cloud SDK VDM que se
+había descartado antes.
+
+Se corrige: `PurchasingInfoRecordCategory` vuelve a la key de
+`UPDATE_INFO_RECORD`, usando `iv_category`. Lección aprendida: el
+error anterior (`/IWBEP/CM_MGW_RT/022` "Please check key fields of URI
+and payload") con la key de 4 campos **no era por el campo de más**,
+sino casi con certeza por el **valor** enviado (`'0'`), que
+probablemente no coincide con el valor real almacenado para ese
+registro (el dominio `ESOKZ` de categoría de registro info suele
+usar blanco `' '` para "estándar", no `'0'`). Queda pendiente
+verificar contra el sistema (SE16/CDS `I_PURCHASINGINFORECORDTP`,
+campo `PurchasingInfoRecordCategory`) cuál es el valor real para cada
+caso de prueba, en vez de asumir `'0'`.

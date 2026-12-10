@@ -761,16 +761,25 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
 
   METHOD update_info_record.
     " La key real de A_PurgInfoRecdOrgPlantData para esta API OData V2
-    " de Private Edition son 3 campos (PurchasingInfoRecord,
-    " PurchasingOrganization, Plant). PurchasingInfoRecordCategory NO
-    " es parte de la key aqui (se probo agregarlo y el gateway
-    " respondio /IWBEP/CM_MGW_RT/022 "Please check key fields of URI
-    " and payload"; sin ese campo, la entidad se resuelve
-    " correctamente). IV_CATEGORY se deja en la firma como OPTIONAL
-    " para no romper otros llamadores que ya lo esten enviando, pero
-    " a proposito no se usa para construir LV_URI.
+    " de Private Edition SI son 4 campos: PurchasingInfoRecord,
+    " PurchasingInfoRecordCategory, PurchasingOrganization, Plant.
+    " CORRECCION sobre un supuesto anterior: se probo quitar
+    " PurchasingInfoRecordCategory de la key (dejando solo 3 campos) y
+    " el gateway respondio un error de sintaxis real:
+    " "Die Anforderungs-URI enthaelt ein ungueltiges
+    " Schluesselpraedikat" ("la URI contiene un predicado de clave no
+    " valido") - esto confirma que el campo SI es parte de la key.
+    " El error anterior (/IWBEP/CM_MGW_RT/022 "Please check key
+    " fields of URI and payload") no era por el campo de mas, sino
+    " muy probablemente por el VALOR enviado en IV_CATEGORY (se probo
+    " con '0', que puede no coincidir con el valor real almacenado
+    " para ese registro especifico - domain ESOKZ suele usar ' '
+    " /blank para categoria estandar). Pendiente de verificar contra
+    " el sistema real cual es el valor correcto de categoria para
+    " cada caso de prueba.
     DATA(lv_uri) = |{ c_uri_org_plant }(PurchasingInfoRecord='{ iv_purchasinginforecord }',| &&
-                   |PurchasingOrganization='{ iv_ekorg }',Plant='{ iv_werks }')|.
+                   |PurchasingInfoRecordCategory='{ iv_category }',PurchasingOrganization='{ iv_ekorg }',| &&
+                   |Plant='{ iv_werks }')|.
 
     DATA(lt_field) = VALUE string_table( ).
     IF iv_aplfz IS NOT INITIAL.
