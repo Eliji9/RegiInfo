@@ -418,3 +418,32 @@ intermedia del código antes de tener ambos fixes - key de 4 campos +
 `IsMarkedForDeletion` - aplicados juntos). Pendiente: volver a probar
 el PATCH con la versión actual completa de la clase para confirmar si
 el error persiste.
+
+## Confirmación oficial — la URL del PATCH es la documentada por SAP
+
+Se validó contra el catálogo oficial de SAP Business Accelerator Hub
+(`api.sap.com/api/OP_API_INFORECORD_PROCESS_SRV_0001`) que la
+operación de actualización documentada para este servicio es
+exactamente:
+
+```
+PATCH /A_PurgInfoRecdOrgPlantData(PurchasingInfoRecord='{PurchasingInfoRecord}',PurchasingInfoRecordCategory='{PurchasingInfoRecordCategory}',PurchasingOrganization='{PurchasingOrganization}',Plant='{Plant}')
+```
+
+Esto coincide al 100% con la URI que ya construye `UPDATE_INFO_RECORD`
+(key de 4 campos). Además, el catálogo confirma que **no existe**
+operación PATCH vía navegación desde la cabecera
+(`A_PurchasingInfoRecord(...)/to_PurgInfoRecdOrgPlantData(...)` solo
+tiene GET y POST documentados, nunca PATCH) — explica por qué esa ruta
+alternativa probada fallo con un error de parseo
+(`/IWCOR/CX_DS_URI_NOT_MATCHING`, confirmado en el log de Gateway):
+simplemente no es una operación valida de este servicio.
+
+Con esto queda descartada por completo la hipótesis de que el
+problema sea la construcción de la URI. El error real
+(`/IWBEP/CM_MGW_RT/022` "Please check key fields of URI and payload")
+debe originarse en una validación de negocio del backend (BOPF) para
+esa combinacion de datos especifica, no en la capa de Gateway/OData.
+Pendiente: localizar en `/IWFND/ERROR_LOG` la entrada especifica de esa
+prueba (componente `MM-PUR-VM-REC`) para ver la excepcion ABAP real
+detras del mensaje generico.
