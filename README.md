@@ -493,3 +493,80 @@ causa de un problema, verificar primero para qué edición/release está
 escrita — Public Edition y Private Edition no comparten calendario de
 fixes, y una coincidencia de síntoma no es prueba de que la causa (ni
 el fix) sean los mismos en ambas ediciones.
+
+## Cambio de enfoque — de la API OData a ME_UPDATE_INFORECORD vía objeto Tier 2
+
+Tras no lograr confirmar con certeza la causa del fallo de actualización
+diferida (PATCH `204` sin persistir en EINA/EINE), Eli decidió dejar de
+usar `API_INFORECORD_PROCESS_SRV` para el **update** y usar en su lugar
+la misma función interna que usaba el ME12 clásico/el programa ECC
+original: **`ME_UPDATE_INFORECORD`**.
+
+### Investigación previa a la decisión
+
+- **KBA 3497096** ("Error in Odata API: API_INFORECORD_PROCESS_SRV"):
+  es de **S/4HANA Cloud Public Edition** — no aplica directamente a
+  este landscape (Private Edition). Se mantiene documentada la
+  corrección anterior sobre este punto.
+- **KBA 3696517** ("There are various incorrect behaviors with API
+  API_INFORECORD_PROCESS_SRV"): esta sí aplica a Private Edition.
+  Apunta a comportamientos incorrectos en `CL_MM_PUR_INFO_RECORD_HANDLER`
+  (el handler de la API) tras el upgrade a S/4HANA 2023, y menciona el
+  feature toggle `MM_CM_PIR` ("Core Modernization for Purchasing
+  Inforecord") como causa de algunos de esos comportamientos cuando
+  queda mal activado. **Se descartó como causa de este caso puntual**:
+  Eli confirmó en `FTG_INTERNAL` que `MM_CM_PIR` ya está desactivado en
+  este sistema (el estado que la propia KBA recomienda), así que no es
+  la explicación del error visto.
+- Sin una causa 100% confirmada dentro de la capa de la API, se decide
+  no seguir invirtiendo tiempo ahí y usar la vía interna clásica.
+
+### Objetos
+
+1. **`src/zcl_pur_info_record_upd_t2.clas.abap`** (nuevo) — clase
+   **Tier 2** (paquete clásico, Standard ABAP; API State = Released
+   para que Tier 1 la pueda consumir). Único método público
+   `UPDATE_VIA_FM`: lee el EINA/EINE actual (esto arma `YEINA`/`YEINE`,
+   los valores "antes"), arma `XEINA`/`XEINE` (los valores "después",
+   con `LOEKZ` limpiado incondicionalmente igual que el ECC, y solo
+   los campos efectivamente enviados sobreescritos) y llama
+   `CALL FUNCTION 'ME_UPDATE_INFORECORD'`.
+
+   Firma de `ME_UPDATE_INFORECORD` confirmada en SE37 (pestaña
+   `Cód.fte.` y pestaña `Excep.`, ambas verificadas contra el sistema
+   real, no asumidas):
+   ```
+   IMPORTING
+     VALUE(XEINA)       LIKE EINA STRUCTURE EINA
+     VALUE(XEINE)       LIKE EINE STRUCTURE EINE
+     VALUE(YEINA)       LIKE EINA STRUCTURE EINA
+     VALUE(YEINE)       LIKE EINE STRUCTURE EINE
+     VALUE(REG_EINA)    LIKE EINA STRUCTURE EINA
+     VALUE(XSGT_RPT)    TYPE T_SGTDATA  OPTIONAL
+     VALUE(SGT_STK_DAT) TYPE T_EINSGT   OPTIONAL
+   ```
+   Sin `TABLES` ni `EXCEPTIONS` (confirmado: pestaña `Excep.` vacía) —
+   no lanza error de forma síncrona; si algo falla, es en la tarea de
+   actualización diferida (V1), igual que ya se vio en `SM13`.
+
+2. **`src/zcl_api_pur_info_record.clas.abap`** (modificado) — **solo
+   el cuerpo** de `UPDATE_INFO_RECORD` cambia: en vez de armar
+   `lv_body`/`lv_uri` y llamar `zcl_api_request=>patch_api_service`,
+   ahora llama a `ZCL_PUR_INFO_RECORD_UPD_T2=>UPDATE_VIA_FM`. La firma
+   de `UPDATE_INFO_RECORD` no cambia (mismos parámetros, incluyendo
+   `iv_category` que ya se había dejado `OPTIONAL` por pedido de Eli).
+   `UPSERT_INFO_RECORD` **no se toca** — ni firma ni cuerpo — para no
+   afectar a otros llamadores. `CREATE_INFO_RECORD`,
+   `EXISTS_INFO_RECORD`, `GET_INFO_RECORD_LIST` y `CREATE_JSON` tampoco
+   cambian: la API sigue usándose para la creación.
+
+### Pendiente de confirmar por Eli antes de llevar a producción
+
+- Crear el paquete Tier 2 (si no existe uno adecuado ya) con versión de
+  lenguaje ABAP estándar (no Cloud), crear ahí
+  `ZCL_PUR_INFO_RECORD_UPD_T2`, y liberar su API (API State = Released)
+  desde ADT para que `ZCL_API_PUR_INFO_RECORD` (Tier 1) la pueda
+  consumir sin romper el chequeo de Clean Core.
+- Probar el `UPSERT_INFO_RECORD` completo contra el sistema real y
+  confirmar en `SM13` si la actualización diferida ahora sí hace
+  `UPDATE` en vez de `INSERT`.

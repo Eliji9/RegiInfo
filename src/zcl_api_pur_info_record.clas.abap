@@ -760,67 +760,45 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
 
 
   METHOD update_info_record.
-    " La key real de A_PurgInfoRecdOrgPlantData para esta API OData V2
-    " de Private Edition SI son 4 campos: PurchasingInfoRecord,
-    " PurchasingInfoRecordCategory, PurchasingOrganization, Plant.
-    " Confirmado contra el $metadata real del servicio y contra el
-    " catalogo oficial api.sap.com (API_INFORECORD_PROCESS_SRV).
-    DATA(lv_uri) = |{ c_uri_org_plant }(PurchasingInfoRecord='{ iv_purchasinginforecord }',| &&
-                   |PurchasingInfoRecordCategory='{ iv_category }',PurchasingOrganization='{ iv_ekorg }',| &&
-                   |Plant='{ iv_werks }')|.
+    " CAMBIO DE ENFOQUE: se deja de usar la API OData
+    " (API_INFORECORD_PROCESS_SRV) para la actualizacion y se pasa a
+    " invocar directo la funcion interna ME_UPDATE_INFORECORD (la misma
+    " que usaba ME12/el programa ECC original), via el objeto Tier 2
+    " ZCL_PUR_INFO_RECORD_UPD_T2. Motivo: la API mostro, en pruebas
+    " reales contra este sistema, un PATCH que respondia 204 (exito)
+    " pero sin persistir el cambio en EINA/EINE (ver SM13:
+    " ME_DB_UPDATE_INFORECORDS, reporte LMEIUU12, intento de INSERT en
+    " vez de UPDATE). Se investigaron KBA 3497096 (es de Public
+    " Edition, no aplica a este landscape Private Edition) y KBA
+    " 3696517 (si aplica a Private Edition - apunta a comportamientos
+    " incorrectos en CL_MM_PUR_INFO_RECORD_HANDLER tras upgrade a
+    " 2023; su causa asociada, el feature toggle MM_CM_PIR mal
+    " activado, se descarto porque en este sistema ya esta
+    " desactivado como corresponde, confirmado en FTG_INTERNAL). Al no
+    " quedar una causa 100% confirmada dentro de la capa de la API, se
+    " opta por bordear esa capa por completo y usar la misma via
+    " interna que el ME12 clasico, probada en produccion por anios.
+    "
+    " ME_UPDATE_INFORECORD es una funcion clasica no liberada para
+    " Tier 1 - no se puede llamar desde esta clase directamente.
+    " ZCL_PUR_INFO_RECORD_UPD_T2 es el objeto Tier 2 (paquete clasico,
+    " API State = Released) que la invoca; esta clase (Tier 1) solo
+    " consume su interfaz publica.
+    DATA(lt_t2_error) = zcl_pur_info_record_upd_t2=>update_via_fm(
+      iv_purchasinginforecord = iv_purchasinginforecord
+      iv_ekorg                = iv_ekorg
+      iv_werks                = iv_werks
+      iv_category             = iv_category
+      iv_aplfz                = iv_aplfz
+      iv_netpr                = iv_netpr
+      iv_mwskz                = iv_mwskz
+      iv_isdeleted            = iv_isdeleted ).
 
-    " BUG CONOCIDO DE SAP (KBA 3497096 "Error in Odata API:
-    " API_INFORECORD_PROCESS_SRV"): si el payload del PATCH trae SOLO
-    " los campos a actualizar, el framework generico (SADL/BOPF) no
-    " logra enlazar el request con la instancia existente y el update
-    " falla (en nuestro caso: el backend terminaba intentando un
-    " INSERT en EINA en vez de un UPDATE, visible en SM13 como
-    " "Error al insertar en tabla EINA", funcion
-    " ME_DB_UPDATE_INFORECORDS). SAP corrige esto a partir de release
-    " 2408; mientras tanto, el workaround oficial es repetir los
-    " campos de la key TAMBIEN en el body, ademas de en la URL.
-    DATA(lt_field) = VALUE string_table(
-      ( |"PurchasingInfoRecord": "{ iv_purchasinginforecord }"| )
-      ( |"PurchasingInfoRecordCategory": "{ iv_category }"| )
-      ( |"PurchasingOrganization": "{ iv_ekorg }"| )
-      ( |"Plant": "{ iv_werks }"| ) ).
-    IF iv_aplfz IS NOT INITIAL.
-      APPEND |"MaterialPlannedDeliveryDurn": "{ iv_aplfz }"| TO lt_field.
-    ENDIF.
-    IF iv_netpr IS NOT INITIAL.
-      APPEND |"NetPriceAmount": "{ iv_netpr }"| TO lt_field.
-    ENDIF.
-    IF iv_mwskz IS NOT INITIAL.
-      APPEND |"TaxCode": "{ iv_mwskz }"| TO lt_field.
-    ENDIF.
-
-    " Equivalente al LOEKZ del ECC (it_eina-loekz / it_eine-loekz):
-    " en el ECC se limpiaba incondicionalmente en cada actualizacion.
-    " Aqui se replica igual: se manda SIEMPRE, no solo cuando se pide
-    " explicito. IMPORTANTE: el nombre de propiedad en el nodo
-    " org/planta (A_PurgInfoRecdOrgPlantData) es "IsMarkedForDeletion",
-    " NO "IsDeleted" (ese nombre solo aplica a la entidad de cabecera
-    " A_PurchasingInfoRecord). Usar el nombre equivocado aqui produce
-    " el error real: "Eigenschaft 'isDeleted' ist ungueltig".
-    APPEND |"IsMarkedForDeletion": { COND string( WHEN iv_isdeleted = abap_true THEN 'true' ELSE 'false' ) }| TO lt_field.
-
-    DATA(lv_body) = |\{ { concat_lines_of( table = lt_field sep = `, ` ) } \}|.
-
-    DATA lv_response TYPE string.
-    DATA lv_error    TYPE string.
-
-    DATA(lv_status) = zcl_api_request=>patch_api_service(
-      EXPORTING iv_data        = lv_body
-                iv_uri         = lv_uri
-                iv_destination = 'S4_REG_INFO'"c_destination
-      IMPORTING ev_response    = lv_response
-                ev_error       = lv_error ).
-
-    IF lv_error IS NOT INITIAL.
-      APPEND VALUE #( code = 'HTTP_SEND' message = lv_error target = 'HTTP' ) TO rt_error.
-    ELSEIF lv_status <> 200 AND lv_status <> 204.
-      APPEND VALUE #( code = |HTTP_{ lv_status }| message = lv_response ) TO rt_error.
-    ENDIF.
+    LOOP AT lt_t2_error INTO DATA(ls_t2_error).
+      APPEND VALUE #( code    = ls_t2_error-code
+                       message = ls_t2_error-message
+                       target  = ls_t2_error-target ) TO rt_error.
+    ENDLOOP.
   ENDMETHOD.
   METHOD upsert_info_record.
     CLEAR: ev_purchasinginforecord, ev_created, rt_error.
