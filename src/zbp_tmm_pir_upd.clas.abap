@@ -2,7 +2,8 @@ CLASS zbp_tmm_pir_upd DEFINITION
   PUBLIC
   ABSTRACT
   FINAL
-  FOR BEHAVIOR OF zr_tmm_pir_upd.
+  FOR BEHAVIOR OF zr_tmm_pir_upd
+  INHERITING FROM cl_abap_behavior_handler.
 
 * Objeto Tier 2 (paquete clasico, Standard ABAP) - API State: Released,
 * para que la vista de proyeccion ZC_TMM_PIR_UPD (y con ella, el
