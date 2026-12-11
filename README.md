@@ -448,37 +448,48 @@ Pendiente: localizar en `/IWFND/ERROR_LOG` la entrada especifica de esa
 prueba (componente `MM-PUR-VM-REC`) para ver la excepcion ABAP real
 detras del mensaje generico.
 
-## Fix definitivo — bug conocido de SAP: incluir la key también en el body del PATCH
+## Intento de fix — incluir la key también en el body del PATCH (corrección de alcance)
 
-Se encontró la causa real en documentación oficial de SAP: **KBA
-3497096** ("Error in Odata API: API_INFORECORD_PROCESS_SRV"), que
-describe exactamente el síntoma vivido:
+Se encontró **KBA 3497096** ("Error in Odata API: API_INFORECORD_PROCESS_SRV
+**in SAP S/4HANA Cloud Public Edition**"), que describe un síntoma muy
+similar al vivido (error `/IWBEP/CM_MGW_RT/022` "Please check key
+fields of URI and payload" al modificar el nodo org/planta) y da como
+workaround incluir los campos de la key también en el body del PATCH,
+no solo en la URL.
 
-- Modificar un registro info vía `API_INFORECORD_PROCESS_SRV` falla
-  con `/IWBEP/CM_MGW_RT/022` "Please check key fields of URI and
-  payload" cuando el payload del PATCH trae **solo** los campos a
-  actualizar (sin repetir los campos de la key).
-- SAP corrige esto a partir del release **2408**. Mientras tanto, el
-  **workaround oficial** es: incluir los campos de la key (`PurchasingInfoRecord`,
-  `PurchasingInfoRecordCategory`, `PurchasingOrganization`, `Plant`)
-  **también en el body**, además de en la URL.
+**Corrección importante sobre la entrada anterior de este README:**
+esa KBA está documentada explícitamente para **S/4HANA Cloud Public
+Edition**, no para Private Edition (que es el landscape real de Eli,
+S4CORE 108 FPS3). Public Edition y Private Edition son trenes de
+release distintos (numeración 240x vs. Feature Pack Stack/Support
+Package), y un fix o bug "corregido en el release 2408" de Public
+Edition no se traduce automáticamente a una versión/FPS equivalente en
+Private Edition. Presentar ese KBA como si aplicara directamente al
+sistema de Eli fue un error — no hay (todavía) una nota o KBA
+confirmada específicamente para Private Edition que documente este
+mismo comportamiento.
 
-Esto explica tanto el error `022` original como el síntoma posterior
-(PATCH respondía `204` pero el backend, al no poder enlazar
-correctamente el request con la instancia existente, terminaba
-intentando un **INSERT** en `EINA` en vez de un `UPDATE` — visible en
-`SM13` como "Error al insertar en tabla EINA", función
-`ME_DB_UPDATE_INFORECORDS`, reporte `LMEIUU12`).
+Dicho esto, el cambio de código se deja aplicado como **intento a
+probar**, no como fix confirmado: el mecanismo de fondo (el framework
+genérico OData/SADL necesitando los campos de key también en el body
+para enlazar correctamente el PATCH con la instancia existente) es
+infraestructura que Public y Private Edition comparten en buena
+medida, así que vale la pena probarlo, pero su efectividad en este
+sistema queda pendiente de confirmación real por parte de Eli (prueba
+en `SM13` después del PATCH), no de una fuente documental.
 
-Se corrige `UPDATE_INFO_RECORD`: el body del PATCH ahora siempre
-incluye `PurchasingInfoRecord`, `PurchasingInfoRecordCategory`,
+Cambio aplicado en `UPDATE_INFO_RECORD`: el body del PATCH ahora
+siempre incluye `PurchasingInfoRecord`, `PurchasingInfoRecordCategory`,
 `PurchasingOrganization` y `Plant` (repitiendo los mismos valores que
 ya van en la URL), además de los campos que efectivamente se quieren
 actualizar (`MaterialPlannedDeliveryDurn`, `NetPriceAmount`,
 `TaxCode`, `IsMarkedForDeletion`).
 
-Lección aprendida: un `204` (sin contenido) de un PATCH OData no
-garantiza que el update realmente se haya aplicado en las tablas de
-negocio — hay que revisar `SM13`/el estado real de los datos, sobre
-todo cuando se sabe que la API tiene bugs documentados por SAP para
-el release en uso.
+Lección aprendida (dos lecciones, no una): (1) un `204` (sin
+contenido) de un PATCH OData no garantiza que el update realmente se
+haya aplicado en las tablas de negocio — hay que revisar `SM13`/el
+estado real de los datos. (2) Al citar una KBA o nota de SAP como
+causa de un problema, verificar primero para qué edición/release está
+escrita — Public Edition y Private Edition no comparten calendario de
+fixes, y una coincidencia de síntoma no es prueba de que la causa (ni
+el fix) sean los mismos en ambas ediciones.
