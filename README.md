@@ -447,3 +447,38 @@ esa combinacion de datos especifica, no en la capa de Gateway/OData.
 Pendiente: localizar en `/IWFND/ERROR_LOG` la entrada especifica de esa
 prueba (componente `MM-PUR-VM-REC`) para ver la excepcion ABAP real
 detras del mensaje generico.
+
+## Fix definitivo — bug conocido de SAP: incluir la key también en el body del PATCH
+
+Se encontró la causa real en documentación oficial de SAP: **KBA
+3497096** ("Error in Odata API: API_INFORECORD_PROCESS_SRV"), que
+describe exactamente el síntoma vivido:
+
+- Modificar un registro info vía `API_INFORECORD_PROCESS_SRV` falla
+  con `/IWBEP/CM_MGW_RT/022` "Please check key fields of URI and
+  payload" cuando el payload del PATCH trae **solo** los campos a
+  actualizar (sin repetir los campos de la key).
+- SAP corrige esto a partir del release **2408**. Mientras tanto, el
+  **workaround oficial** es: incluir los campos de la key (`PurchasingInfoRecord`,
+  `PurchasingInfoRecordCategory`, `PurchasingOrganization`, `Plant`)
+  **también en el body**, además de en la URL.
+
+Esto explica tanto el error `022` original como el síntoma posterior
+(PATCH respondía `204` pero el backend, al no poder enlazar
+correctamente el request con la instancia existente, terminaba
+intentando un **INSERT** en `EINA` en vez de un `UPDATE` — visible en
+`SM13` como "Error al insertar en tabla EINA", función
+`ME_DB_UPDATE_INFORECORDS`, reporte `LMEIUU12`).
+
+Se corrige `UPDATE_INFO_RECORD`: el body del PATCH ahora siempre
+incluye `PurchasingInfoRecord`, `PurchasingInfoRecordCategory`,
+`PurchasingOrganization` y `Plant` (repitiendo los mismos valores que
+ya van en la URL), además de los campos que efectivamente se quieren
+actualizar (`MaterialPlannedDeliveryDurn`, `NetPriceAmount`,
+`TaxCode`, `IsMarkedForDeletion`).
+
+Lección aprendida: un `204` (sin contenido) de un PATCH OData no
+garantiza que el update realmente se haya aplicado en las tablas de
+negocio — hay que revisar `SM13`/el estado real de los datos, sobre
+todo cuando se sabe que la API tiene bugs documentados por SAP para
+el release en uso.

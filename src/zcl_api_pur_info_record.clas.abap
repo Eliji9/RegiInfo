@@ -763,25 +763,27 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
     " La key real de A_PurgInfoRecdOrgPlantData para esta API OData V2
     " de Private Edition SI son 4 campos: PurchasingInfoRecord,
     " PurchasingInfoRecordCategory, PurchasingOrganization, Plant.
-    " CORRECCION sobre un supuesto anterior: se probo quitar
-    " PurchasingInfoRecordCategory de la key (dejando solo 3 campos) y
-    " el gateway respondio un error de sintaxis real:
-    " "Die Anforderungs-URI enthaelt ein ungueltiges
-    " Schluesselpraedikat" ("la URI contiene un predicado de clave no
-    " valido") - esto confirma que el campo SI es parte de la key.
-    " El error anterior (/IWBEP/CM_MGW_RT/022 "Please check key
-    " fields of URI and payload") no era por el campo de mas, sino
-    " muy probablemente por el VALOR enviado en IV_CATEGORY (se probo
-    " con '0', que puede no coincidir con el valor real almacenado
-    " para ese registro especifico - domain ESOKZ suele usar ' '
-    " /blank para categoria estandar). Pendiente de verificar contra
-    " el sistema real cual es el valor correcto de categoria para
-    " cada caso de prueba.
+    " Confirmado contra el $metadata real del servicio y contra el
+    " catalogo oficial api.sap.com (API_INFORECORD_PROCESS_SRV).
     DATA(lv_uri) = |{ c_uri_org_plant }(PurchasingInfoRecord='{ iv_purchasinginforecord }',| &&
                    |PurchasingInfoRecordCategory='{ iv_category }',PurchasingOrganization='{ iv_ekorg }',| &&
                    |Plant='{ iv_werks }')|.
 
-    DATA(lt_field) = VALUE string_table( ).
+    " BUG CONOCIDO DE SAP (KBA 3497096 "Error in Odata API:
+    " API_INFORECORD_PROCESS_SRV"): si el payload del PATCH trae SOLO
+    " los campos a actualizar, el framework generico (SADL/BOPF) no
+    " logra enlazar el request con la instancia existente y el update
+    " falla (en nuestro caso: el backend terminaba intentando un
+    " INSERT en EINA en vez de un UPDATE, visible en SM13 como
+    " "Error al insertar en tabla EINA", funcion
+    " ME_DB_UPDATE_INFORECORDS). SAP corrige esto a partir de release
+    " 2408; mientras tanto, el workaround oficial es repetir los
+    " campos de la key TAMBIEN en el body, ademas de en la URL.
+    DATA(lt_field) = VALUE string_table(
+      ( |"PurchasingInfoRecord": "{ iv_purchasinginforecord }"| )
+      ( |"PurchasingInfoRecordCategory": "{ iv_category }"| )
+      ( |"PurchasingOrganization": "{ iv_ekorg }"| )
+      ( |"Plant": "{ iv_werks }"| ) ).
     IF iv_aplfz IS NOT INITIAL.
       APPEND |"MaterialPlannedDeliveryDurn": "{ iv_aplfz }"| TO lt_field.
     ENDIF.
