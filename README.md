@@ -499,8 +499,7 @@ el fix) sean los mismos en ambas ediciones.
 Tras no lograr confirmar con certeza la causa del fallo de actualización
 diferida (PATCH `204` sin persistir en EINA/EINE), Eli decidió dejar de
 usar `API_INFORECORD_PROCESS_SRV` para el **update** y usar en su lugar
-la misma función interna que usaba el ME12 clásico/el programa ECC
-original: **`ME_UPDATE_INFORECORD`**.
+la función interna **`ME_UPDATE_INFORECORD`**.
 
 ### Investigación previa a la decisión
 

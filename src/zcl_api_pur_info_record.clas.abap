@@ -760,11 +760,9 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
 
 
   METHOD update_info_record.
-    " CAMBIO DE ENFOQUE: se deja de usar la API OData
-    " (API_INFORECORD_PROCESS_SRV) para la actualizacion y se pasa a
-    " invocar directo la funcion interna ME_UPDATE_INFORECORD (la misma
-    " que usaba ME12/el programa ECC original), via el objeto Tier 2
-    " ZCL_PUR_INFO_RECORD_UPD_T2. Motivo: la API mostro, en pruebas
+    " Se invoca ME_UPDATE_INFORECORD (via el objeto Tier 2
+    " ZCL_PUR_INFO_RECORD_UPD_T2) en vez de la API OData
+    " (API_INFORECORD_PROCESS_SRV). Motivo: la API mostro, en pruebas
     " reales contra este sistema, un PATCH que respondia 204 (exito)
     " pero sin persistir el cambio en EINA/EINE (ver SM13:
     " ME_DB_UPDATE_INFORECORDS, reporte LMEIUU12, intento de INSERT en
@@ -776,8 +774,7 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
     " activado, se descarto porque en este sistema ya esta
     " desactivado como corresponde, confirmado en FTG_INTERNAL). Al no
     " quedar una causa 100% confirmada dentro de la capa de la API, se
-    " opta por bordear esa capa por completo y usar la misma via
-    " interna que el ME12 clasico, probada en produccion por anios.
+    " opta por bordear esa capa por completo.
     "
     " ME_UPDATE_INFORECORD es una funcion clasica no liberada para
     " Tier 1 - no se puede llamar desde esta clase directamente.

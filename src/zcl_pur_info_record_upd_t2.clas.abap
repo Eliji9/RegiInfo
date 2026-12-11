@@ -5,12 +5,10 @@ CLASS zcl_pur_info_record_upd_t2 DEFINITION
 
 * Objeto Tier 2 (paquete clasico, Standard ABAP) - API State: Released.
 * Unica responsabilidad: invocar la funcion interna ME_UPDATE_INFORECORD
-* (la misma que usaba ME12/el programa ECC original) para actualizar
-* EINA/EINE, evitando pasar por la capa de la API OData
-* (API_INFORECORD_PROCESS_SRV / CL_MM_PUR_INFO_RECORD_HANDLER), que es
-* donde la KBA 3696517 ("There are various incorrect behaviors with API
-* API_INFORECORD_PROCESS_SRV") documenta comportamientos incorrectos en
-* Private Edition tras el upgrade a 2023.
+* para actualizar EINA/EINE, evitando pasar por la capa de la API OData
+* (API_INFORECORD_PROCESS_SRV / CL_MM_PUR_INFO_RECORD_HANDLER), que en
+* pruebas reales mostro un PATCH que respondia 204 (exito) sin
+* persistir el cambio en EINA/EINE.
 *
 * ME_UPDATE_INFORECORD no tiene EXCEPTIONS (confirmado: pestana Excep.
 * vacia en SE37) - no lanza error de forma sincrona. Si algo falla,
@@ -28,12 +26,9 @@ CLASS zcl_pur_info_record_upd_t2 DEFINITION
 *     VALUE(SGT_STK_DAT) TYPE T_EINSGT   OPTIONAL
 *   (sin TABLES ni EXCEPTIONS)
 *
-* Convencion X/Y confirmada contra el codigo real de ZMM_BAPI_PO_CREATE:
-* X = valores NUEVOS (despues del cambio), Y = valores VIEJOS (antes).
-* REG_EINA se arma igual que en el ECC: copia del EINA viejo (antes de
-* limpiar LOEKZ), no del nuevo - se replica tal cual, sin "corregir" esa
-* asimetria, porque es el comportamiento real ya probado por anios en
-* produccion via ME12.
+* Convencion X/Y: X = valores NUEVOS (despues del cambio), Y = valores
+* VIEJOS (antes). REG_EINA se arma con el EINA viejo (antes de limpiar
+* LOEKZ), no con el nuevo.
 
   PUBLIC SECTION.
     TYPES: BEGIN OF ty_error,
@@ -93,10 +88,9 @@ CLASS zcl_pur_info_record_upd_t2 IMPLEMENTATION.
     ENDIF.
 
     " --- Construir XEINA/XEINE ("despues") ---
-    " Mismo patron que ZMM_BAPI_PO_CREATE: LOEKZ se limpia
-    " incondicionalmente en cada actualizacion (igual que el ECC lo
-    " hacia con IT_EINA-LOEKZ / IT_EINE-LOEKZ), y solo se sobreescriben
-    " los campos que el llamador efectivamente envio (no iniciales).
+    " LOEKZ se limpia incondicionalmente en cada actualizacion, y solo
+    " se sobreescriben los campos que el llamador efectivamente envio
+    " (no iniciales).
     ls_eina_new = ls_eina_old.
     ls_eina_new-loekz = space.
 
@@ -116,8 +110,8 @@ CLASS zcl_pur_info_record_upd_t2 IMPLEMENTATION.
     " Equivalente al IsMarkedForDeletion de la API: si se pide
     " explicito, prevalece sobre el "limpiar LOEKZ" de arriba.
     IF iv_isdeleted = abap_true.
-      ls_eina_new-loekz = 'X'.
-      ls_eine_new-loekz = 'X'.
+      ls_eina_new-loekz = abap_true.
+      ls_eine_new-loekz = abap_true.
     ENDIF.
 
     CALL FUNCTION 'ME_UPDATE_INFORECORD'
