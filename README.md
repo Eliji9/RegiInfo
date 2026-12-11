@@ -569,3 +569,106 @@ la función interna **`ME_UPDATE_INFORECORD`**.
 - Probar el `UPSERT_INFO_RECORD` completo contra el sistema real y
   confirmar en `SM13` si la actualización diferida ahora sí hace
   `UPDATE` en vez de `INSERT`.
+
+## Rediseño — de llamada directa a ME_UPDATE_INFORECORD, a un BO RAP de cola
+
+La llamada directa a `ME_UPDATE_INFORECORD` (vía `ZCL_PUR_INFO_RECORD_UPD_T2`)
+funcionó al probarla suelta, pero al invocarla desde dentro de un
+behavior real ya desplegado (`ZI_PED_AUT_HEADER`) produjo un dump:
+
+```
+Runtime Error: BEHAVIOR_ILLEGAL_STATEMENT
+Statement "RAISE ENTITY EVENT" is not allowed with this status.
+Program: CL_BP_R_PURCHASINGINFORECORDTPCP
+Execution takes place in a transactional context: A BO implementation
+is active for "ZI_PED_AUT_HEADER". Statement "RAISE ENTITY EVENT" is
+therefore forbidden.
+```
+
+**Causa:** `ME_UPDATE_INFORECORD`, en este release, termina ejecutando
+`RAISE ENTITY EVENT` sobre el BO RAP estándar del registro info
+(`CL_BP_R_PURCHASINGINFORECORDTPCP`) — eso solo es legal dentro de la
+fase `Save` del *propio* LUW/BO. Al invocarse anidado dentro de la
+transacción ya abierta de otro BO, RAP lo rechaza.
+
+Se evaluó envolver la llamada en `CALL FUNCTION ... DESTINATION 'NONE'`
+(sesión interna nueva = LUW separado) con un `COMMIT WORK AND WAIT` -
+pero esto también es ilegal: el propio dump documenta que "operations
+that result in the commit of the primary DB connection (such as RFC,
+HTTP, WAIT...) are not permitted" dentro de ningún behavior, ni
+siquiera en su fase de guardado. Cualquier mecanismo que fuerce un
+commit (RFC, HTTP, WAIT) revienta igual.
+
+**Requisito real:** una solución reutilizable desde *cualquier*
+behavior, sin importar desde cuál se llame ni en qué fase. La única vía
+que RAP permite de forma segura en cualquier fase (validación,
+determinación, acción) es EML (`MODIFY ENTITIES`) hacia otro BO -
+nunca SQL directo en conexión primaria, ni RFC/commit.
+
+### Arquitectura nueva: BO RAP de cola + ME_UPDATE_INFORECORD vía "IN UPDATE TASK"
+
+En vez de ejecutar el update de una, `UPSERT_INFO_RECORD` ahora
+**encola la solicitud** en un BO RAP propio (`ZC_PIR_UPD_QUEUE`) vía
+`MODIFY ENTITIES` estándar - legal desde cualquier fase de cualquier
+behavior. Ese BO, en su propio método `SAVE` (ahí sí es legal), ejecuta
+`CALL FUNCTION 'Z_FM_UPDATE_INFORECORD' IN UPDATE TASK` - que se
+"engancha" al `COMMIT WORK` de quien sea que orqueste la transacción
+completa (el llamador mismo si es standalone, o el behavior anidante
+si se invoca desde dentro de otro BO). Importante: `UPSERT_INFO_RECORD`
+**no hace `COMMIT ENTITIES`** - esa responsabilidad queda, como
+siempre en EML, en quien orquesta la transacción completa.
+
+Si la transacción completa del llamador termina en rollback, la
+solicitud encolada también se revierte (no queda huérfana), porque RAP
+coordina el guardado de todos los BOs participantes como una sola
+secuencia.
+
+### Objetos nuevos
+
+1. **Tabla `ZPIR_UPD_QUEUE`** (`cds/zpir_upd_queue.tabl.txt`) -
+   persistencia de la cola: `request_uuid` (key), datos del registro
+   info a actualizar, `status` (`N`uevo/`P`rocesado/`E`rror),
+   `error_message`, `created_at`.
+2. **Vista CDS de interfaz `ZI_PIR_UPD_QUEUE`**
+   (`cds/zi_pir_upd_queue.ddls.txt`).
+3. **Behavior Definition de interfaz** (`cds/zi_pir_upd_queue.bdef.txt`)
+   - unmanaged, implementación en `ZBP_PIR_UPD_QUEUE`.
+4. **`ZBP_PIR_UPD_QUEUE`** (`src/zbp_pir_upd_queue.clas.abap`) - objeto
+   **Tier 2** (paquete clásico, Standard ABAP, API State = Released).
+   `CREATE` solo arma datos/key en memoria; `SAVE` inserta en
+   `ZPIR_UPD_QUEUE` y dispara `Z_FM_UPDATE_INFORECORD` `IN UPDATE TASK`.
+5. **Vista CDS de proyección `ZC_PIR_UPD_QUEUE`**
+   (`cds/zc_pir_upd_queue.ddls.txt`) - **API State = Released** (se
+   marca desde ADT, no en el código fuente).
+6. **Behavior Definition de proyección**
+   (`cds/zc_pir_upd_queue.bdef.txt`) - expone `create`.
+7. **Function Module `Z_FM_UPDATE_INFORECORD`**
+   (`src/z_fm_update_inforecord.fugr.abap`) - objeto **Tier 2**, tipo de
+   procesamiento "Módulo de actualización" (no RFC). Contiene la lógica
+   que antes tenía `ZCL_PUR_INFO_RECORD_UPD_T2` (leer `EINA`/`EINE`,
+   armar `XEINA`/`XEINE`, `CALL FUNCTION 'ME_UPDATE_INFORECORD'`), y al
+   final actualiza `STATUS`/`ERROR_MESSAGE` en `ZPIR_UPD_QUEUE`.
+8. **`ZCL_API_PUR_INFO_RECORD`** (modificado) - `UPDATE_INFO_RECORD`
+   ahora hace `MODIFY ENTITIES OF zc_pir_upd_queue ENTITY ... CREATE`
+   en vez de llamar a un objeto Tier 2 directo. Firma pública sin
+   cambios. `UPSERT_INFO_RECORD` tampoco cambia.
+
+### Eliminado
+
+- **`ZCL_PUR_INFO_RECORD_UPD_T2`** - su lógica se trasladó íntegra al
+  function module `Z_FM_UPDATE_INFORECORD`. Se elimina del repo para no
+  duplicar código; debe eliminarse también en el sistema real.
+
+### Pendiente de validar por Eli
+
+- Activar los objetos RAP nuevos en ADT (es normal que el quick-fix
+  pida algún ajuste menor de sintaxis en objetos RAP creados por
+  primera vez en este repo).
+- Marcar `ZC_PIR_UPD_QUEUE` (vista y behavior definition de proyección)
+  con API State = Released.
+- Crear/usar el grupo de funciones Tier 2 para `Z_FM_UPDATE_INFORECORD`
+  y marcarlo como "Módulo de actualización" en sus atributos.
+- Probar `UPSERT_INFO_RECORD` desde dentro de un behavior real (el
+  mismo `ZI_PED_AUT_HEADER` que dio el dump) y confirmar que ya no
+  revienta, y que `SM13`/el contenido de `ZPIR_UPD_QUEUE` muestren el
+  update aplicado correctamente.

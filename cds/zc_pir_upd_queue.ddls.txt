@@ -1,0 +1,29 @@
+@AccessControl.authorizationCheck: #NOT_REQUIRED
+@EndUserText.label: 'Cola de actualizacion de registros info (proyeccion)'
+@ObjectModel.usageType:{
+  serviceQuality: #C,
+  sizeCategory: #S,
+  dataClass: #MIXED
+}
+define root view entity ZC_PIR_UPD_QUEUE
+  provider contract transactional_query
+  as projection on ZI_PIR_UPD_QUEUE
+{
+  key RequestUuid,
+      PurchasingInfoRecord,
+      PurchasingOrganization,
+      Plant,
+      Category,
+      MaterialPlannedDeliveryDurn,
+      NetPriceAmount,
+      TaxCode,
+      IsMarkedForDeletion,
+      Status,
+      ErrorMessage,
+      CreatedAt
+}
+
+-- IMPORTANTE: tras activar, marcar el API State de esta vista como
+-- "Released" desde ADT (boton derecho > propiedades / "Release
+-- Contract") - eso NO se expresa en este codigo fuente, se hace desde
+-- el dialogo de ADT, igual que se hizo con ZCL_PUR_INFO_RECORD_UPD_T2.

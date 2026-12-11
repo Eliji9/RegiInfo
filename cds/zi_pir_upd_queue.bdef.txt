@@ -1,0 +1,28 @@
+unmanaged implementation in class zbp_pir_upd_queue unique;
+strict(2);
+
+define behavior for ZI_PIR_UPD_QUEUE alias PirUpdQueue
+persistent table zpir_upd_queue
+lock master
+authorization master( instance )
+{
+  create;
+
+  field ( readonly ) RequestUuid, Status, ErrorMessage, CreatedAt;
+
+  mapping for zpir_upd_queue
+  {
+    RequestUuid                 = request_uuid;
+    PurchasingInfoRecord         = purchasinginforecord;
+    PurchasingOrganization       = purchasingorganization;
+    Plant                        = plant;
+    Category                     = category;
+    MaterialPlannedDeliveryDurn  = materialplanneddeliverydurn;
+    NetPriceAmount               = netpriceamount;
+    TaxCode                      = taxcode;
+    IsMarkedForDeletion          = ismarkedfordeletion;
+    Status                       = status;
+    ErrorMessage                 = error_message;
+    CreatedAt                    = created_at;
+  }
+}

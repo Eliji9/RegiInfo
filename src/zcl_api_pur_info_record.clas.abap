@@ -760,42 +760,45 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
 
 
   METHOD update_info_record.
-    " Se invoca ME_UPDATE_INFORECORD (via el objeto Tier 2
-    " ZCL_PUR_INFO_RECORD_UPD_T2) en vez de la API OData
-    " (API_INFORECORD_PROCESS_SRV). Motivo: la API mostro, en pruebas
-    " reales contra este sistema, un PATCH que respondia 204 (exito)
-    " pero sin persistir el cambio en EINA/EINE (ver SM13:
-    " ME_DB_UPDATE_INFORECORDS, reporte LMEIUU12, intento de INSERT en
-    " vez de UPDATE). Se investigaron KBA 3497096 (es de Public
-    " Edition, no aplica a este landscape Private Edition) y KBA
-    " 3696517 (si aplica a Private Edition - apunta a comportamientos
-    " incorrectos en CL_MM_PUR_INFO_RECORD_HANDLER tras upgrade a
-    " 2023; su causa asociada, el feature toggle MM_CM_PIR mal
-    " activado, se descarto porque en este sistema ya esta
-    " desactivado como corresponde, confirmado en FTG_INTERNAL). Al no
-    " quedar una causa 100% confirmada dentro de la capa de la API, se
-    " opta por bordear esa capa por completo.
-    "
-    " ME_UPDATE_INFORECORD es una funcion clasica no liberada para
-    " Tier 1 - no se puede llamar desde esta clase directamente.
-    " ZCL_PUR_INFO_RECORD_UPD_T2 es el objeto Tier 2 (paquete clasico,
-    " API State = Released) que la invoca; esta clase (Tier 1) solo
-    " consume su interfaz publica.
-    DATA(lt_t2_error) = zcl_pur_info_record_upd_t2=>update_via_fm(
-      iv_purchasinginforecord = iv_purchasinginforecord
-      iv_ekorg                = iv_ekorg
-      iv_werks                = iv_werks
-      iv_category             = iv_category
-      iv_aplfz                = iv_aplfz
-      iv_netpr                = iv_netpr
-      iv_mwskz                = iv_mwskz
-      iv_isdeleted            = iv_isdeleted ).
+    " Se encola la solicitud via EML (MODIFY ENTITIES) contra nuestro
+    " propio BO RAP liberado ZC_PIR_UPD_QUEUE, en vez de llamar directo
+    " a un objeto Tier 2. Esto permite invocar este metodo desde
+    " cualquier behavior (o fuera de uno) sin romper el ciclo
+    " transaccional de RAP (ver BEHAVIOR_ILLEGAL_STATEMENT que daba la
+    " llamada directa). A proposito NO se hace COMMIT ENTITIES aqui: el
+    " guardado real (y la invocacion a ME_UPDATE_INFORECORD, dentro de
+    " ZBP_PIR_UPD_QUEUE=>SAVE) ocurre cuando quien orqueste la
+    " transaccion completa haga su propio commit - el llamador mismo,
+    " si se usa standalone, o el behavior anidante, si se invoca desde
+    " dentro de otro BO.
+    MODIFY ENTITIES OF zc_pir_upd_queue
+      ENTITY PirUpdQueue
+      CREATE
+        FIELDS ( PurchasingInfoRecord PurchasingOrganization Plant Category
+                 MaterialPlannedDeliveryDurn NetPriceAmount TaxCode IsMarkedForDeletion )
+        WITH VALUE #( ( %cid                        = 'UPD1'
+                         PurchasingInfoRecord        = iv_purchasinginforecord
+                         PurchasingOrganization      = iv_ekorg
+                         Plant                       = iv_werks
+                         Category                    = iv_category
+                         MaterialPlannedDeliveryDurn = iv_aplfz
+                         NetPriceAmount              = iv_netpr
+                         TaxCode                     = iv_mwskz
+                         IsMarkedForDeletion         = iv_isdeleted ) )
+      FAILED   DATA(ls_failed)
+      REPORTED DATA(ls_reported).
 
-    LOOP AT lt_t2_error INTO DATA(ls_t2_error).
-      APPEND VALUE #( code    = ls_t2_error-code
-                       message = ls_t2_error-message
-                       target  = ls_t2_error-target ) TO rt_error.
+    LOOP AT ls_reported-pirupdqueue INTO DATA(ls_msg).
+      APPEND VALUE #( code    = 'MODIFY_ENTITIES'
+                       message = COND #( WHEN ls_msg-%msg IS BOUND
+                                         THEN ls_msg-%msg->if_message~get_text( )
+                                         ELSE 'Error al encolar la solicitud' ) ) TO rt_error.
     ENDLOOP.
+
+    IF ls_failed-pirupdqueue IS NOT INITIAL.
+      APPEND VALUE #( code    = 'MODIFY_ENTITIES_FAILED'
+                       message = 'No se pudo encolar la solicitud de actualizacion' ) TO rt_error.
+    ENDIF.
   ENDMETHOD.
   METHOD upsert_info_record.
     CLEAR: ev_purchasinginforecord, ev_created, rt_error.

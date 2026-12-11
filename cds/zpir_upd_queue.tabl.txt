@@ -1,0 +1,22 @@
+@EndUserText.label : 'Cola de actualizacion de registros info de compras'
+@AbapCatalog.enhancement.category : #NOT_EXTENSIBLE
+@AbapCatalog.tableCategory : #TRANSPARENT
+@AbapCatalog.deliveryClass : #A
+@AbapCatalog.dataMaintenance : #RESTRICTED
+define table zpir_upd_queue {
+
+  key client                    : abap.clnt not null;
+  key request_uuid               : sysuuid_x16 not null;
+  purchasinginforecord           : abap.char(10);
+  purchasingorganization         : abap.char(4);
+  plant                          : abap.char(4);
+  category                       : abap.char(1);
+  materialplanneddeliverydurn    : abap.char(3);
+  netpriceamount                 : abap.char(15);
+  taxcode                        : abap.char(2);
+  ismarkedfordeletion            : abap_boolean;
+  status                         : abap.char(1);
+  error_message                  : abap.string(0);
+  created_at                     : utclong;
+
+}
