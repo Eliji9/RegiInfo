@@ -1,7 +1,7 @@
 @AccessControl.authorizationCheck: #NOT_REQUIRED
 @EndUserText.label: 'Cola de actualizacion de registros info (interfaz)'
-define root view entity ZI_PIR_UPD_QUEUE
-  as select from zpir_upd_queue
+define root view entity ZR_TMM_PIR_UPD
+  as select from ztmm_pir_upd
 {
   key request_uuid               as RequestUuid,
       purchasinginforecord       as PurchasingInfoRecord,

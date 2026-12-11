@@ -1,8 +1,8 @@
-unmanaged implementation in class zbp_pir_upd_queue unique;
+unmanaged implementation in class zbp_tmm_pir_upd unique;
 strict(2);
 
-define behavior for ZI_PIR_UPD_QUEUE alias PirUpdQueue
-persistent table zpir_upd_queue
+define behavior for ZR_TMM_PIR_UPD alias PirUpdQueue
+persistent table ztmm_pir_upd
 lock master
 authorization master( instance )
 {
@@ -10,7 +10,7 @@ authorization master( instance )
 
   field ( readonly ) RequestUuid, Status, ErrorMessage, CreatedAt;
 
-  mapping for zpir_upd_queue
+  mapping for ztmm_pir_upd
   {
     RequestUuid                 = request_uuid;
     PurchasingInfoRecord         = purchasinginforecord;

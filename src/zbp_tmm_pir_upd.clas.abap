@@ -1,19 +1,19 @@
-CLASS zbp_pir_upd_queue DEFINITION
+CLASS zbp_tmm_pir_upd DEFINITION
   PUBLIC
   ABSTRACT
   FINAL
-  FOR BEHAVIOR OF zi_pir_upd_queue.
+  FOR BEHAVIOR OF zr_tmm_pir_upd.
 
 * Objeto Tier 2 (paquete clasico, Standard ABAP) - API State: Released,
-* para que la vista de proyeccion ZC_PIR_UPD_QUEUE (y con ella, el
+* para que la vista de proyeccion ZC_TMM_PIR_UPD (y con ella, el
 * MODIFY ENTITIES que hace ZCL_API_PUR_INFO_RECORD) se pueda consumir
 * desde Tier 1.
 *
 * Fase de interaccion (CREATE): solo arma los datos y genera la key,
 * sin tocar la base de datos todavia.
 *
-* Fase de guardado (SAVE): aqui si se persiste en ZPIR_UPD_QUEUE y se
-* dispara CALL FUNCTION 'Z_FM_UPDATE_INFORECORD' IN UPDATE TASK -
+* Fase de guardado (SAVE): aqui si se persiste en ZTMM_PIR_UPD y se
+* dispara CALL FUNCTION 'ZFM_TMM_PIR_UPD' IN UPDATE TASK -
 * legal en este punto porque "IN UPDATE TASK" solo esta permitido
 * dentro del metodo SAVE de un BO. Este call se engancha al
 * COMMIT WORK que sea (el del propio llamador si se invoca standalone,
@@ -21,7 +21,7 @@ CLASS zbp_pir_upd_queue DEFINITION
 * desde dentro de otro behavior).
 
   PRIVATE SECTION.
-    DATA gt_to_create TYPE STANDARD TABLE OF zpir_upd_queue WITH EMPTY KEY.
+    DATA gt_to_create TYPE STANDARD TABLE OF ztmm_pir_upd WITH EMPTY KEY.
 
     METHODS create FOR MODIFY
       IMPORTING entities FOR CREATE PirUpdQueue.
@@ -31,7 +31,7 @@ CLASS zbp_pir_upd_queue DEFINITION
 ENDCLASS.
 
 
-CLASS zbp_pir_upd_queue IMPLEMENTATION.
+CLASS zbp_tmm_pir_upd IMPLEMENTATION.
 
   METHOD create.
 
@@ -63,10 +63,10 @@ CLASS zbp_pir_upd_queue IMPLEMENTATION.
 
     CHECK gt_to_create IS NOT INITIAL.
 
-    INSERT zpir_upd_queue FROM TABLE @gt_to_create.
+    INSERT ztmm_pir_upd FROM TABLE @gt_to_create.
 
     LOOP AT gt_to_create INTO DATA(ls_row).
-      CALL FUNCTION 'Z_FM_UPDATE_INFORECORD' IN UPDATE TASK
+      CALL FUNCTION 'ZFM_TMM_PIR_UPD' IN UPDATE TASK
         EXPORTING
           iv_request_uuid         = ls_row-request_uuid
           iv_purchasinginforecord = ls_row-purchasinginforecord

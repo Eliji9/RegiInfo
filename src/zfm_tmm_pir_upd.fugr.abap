@@ -2,13 +2,12 @@
 * Function Module. En SE37, pestana "Atributos": tipo de procesamiento
 * = "Modulo de actualizacion" (Update Module) - NO "Normal" ni
 * "Remote-Enabled" - eso es lo que permite invocarlo con
-* "IN UPDATE TASK" desde ZBP_PIR_UPD_QUEUE=>SAVE.
+* "IN UPDATE TASK" desde ZBP_TMM_PIR_UPD=>SAVE.
 *
 * Crear dentro de un grupo de funciones del paquete Tier 2
-* (p. ej. ZFG_PIR_UPDATE, o el que ya tengas para este tipo de
-* objetos).
+* (el que ya tengas para este tipo de objetos).
 
-FUNCTION z_fm_update_inforecord.
+FUNCTION zfm_tmm_pir_upd.
 *"----------------------------------------------------------------------
 *"*"Local Interface:
 *"  IMPORTING
@@ -91,7 +90,7 @@ FUNCTION z_fm_update_inforecord.
   " consolida junto con todo lo demas en el mismo commit, y deja
   " registrado el resultado para poder revisarlo despues (via la
   " vista/BO de la cola, sin depender de SM13).
-  UPDATE zpir_upd_queue
+  UPDATE ztmm_pir_upd
     SET status        = lv_status
         error_message = lv_error
     WHERE request_uuid = iv_request_uuid.

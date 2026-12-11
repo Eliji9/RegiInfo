@@ -3,7 +3,7 @@
 @AbapCatalog.tableCategory : #TRANSPARENT
 @AbapCatalog.deliveryClass : #A
 @AbapCatalog.dataMaintenance : #RESTRICTED
-define table zpir_upd_queue {
+define table ztmm_pir_upd {
 
   key client                    : abap.clnt not null;
   key request_uuid               : sysuuid_x16 not null;

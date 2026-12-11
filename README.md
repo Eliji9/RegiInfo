@@ -608,10 +608,10 @@ nunca SQL directo en conexión primaria, ni RFC/commit.
 ### Arquitectura nueva: BO RAP de cola + ME_UPDATE_INFORECORD vía "IN UPDATE TASK"
 
 En vez de ejecutar el update de una, `UPSERT_INFO_RECORD` ahora
-**encola la solicitud** en un BO RAP propio (`ZC_PIR_UPD_QUEUE`) vía
+**encola la solicitud** en un BO RAP propio (`ZC_TMM_PIR_UPD`) vía
 `MODIFY ENTITIES` estándar - legal desde cualquier fase de cualquier
 behavior. Ese BO, en su propio método `SAVE` (ahí sí es legal), ejecuta
-`CALL FUNCTION 'Z_FM_UPDATE_INFORECORD' IN UPDATE TASK` - que se
+`CALL FUNCTION 'ZFM_TMM_PIR_UPD' IN UPDATE TASK` - que se
 "engancha" al `COMMIT WORK` de quien sea que orqueste la transacción
 completa (el llamador mismo si es standalone, o el behavior anidante
 si se invoca desde dentro de otro BO). Importante: `UPSERT_INFO_RECORD`
@@ -625,29 +625,29 @@ secuencia.
 
 ### Objetos nuevos
 
-1. **Tabla `ZPIR_UPD_QUEUE`** (`cds/zpir_upd_queue.tabl.txt`) -
+1. **Tabla `ZTMM_PIR_UPD`** (`cds/ztmm_pir_upd.tabl.txt`) -
    persistencia de la cola: `request_uuid` (key), datos del registro
    info a actualizar, `status` (`N`uevo/`P`rocesado/`E`rror),
    `error_message`, `created_at`.
-2. **Vista CDS de interfaz `ZI_PIR_UPD_QUEUE`**
-   (`cds/zi_pir_upd_queue.ddls.txt`).
-3. **Behavior Definition de interfaz** (`cds/zi_pir_upd_queue.bdef.txt`)
-   - unmanaged, implementación en `ZBP_PIR_UPD_QUEUE`.
-4. **`ZBP_PIR_UPD_QUEUE`** (`src/zbp_pir_upd_queue.clas.abap`) - objeto
+2. **Vista CDS de interfaz `ZR_TMM_PIR_UPD`**
+   (`cds/zr_tmm_pir_upd.ddls.txt`).
+3. **Behavior Definition de interfaz** (`cds/zr_tmm_pir_upd.bdef.txt`)
+   - unmanaged, implementación en `ZBP_TMM_PIR_UPD`.
+4. **`ZBP_TMM_PIR_UPD`** (`src/zbp_tmm_pir_upd.clas.abap`) - objeto
    **Tier 2** (paquete clásico, Standard ABAP, API State = Released).
    `CREATE` solo arma datos/key en memoria; `SAVE` inserta en
-   `ZPIR_UPD_QUEUE` y dispara `Z_FM_UPDATE_INFORECORD` `IN UPDATE TASK`.
-5. **Vista CDS de proyección `ZC_PIR_UPD_QUEUE`**
-   (`cds/zc_pir_upd_queue.ddls.txt`) - **API State = Released** (se
+   `ZTMM_PIR_UPD` y dispara `ZFM_TMM_PIR_UPD` `IN UPDATE TASK`.
+5. **Vista CDS de proyección `ZC_TMM_PIR_UPD`**
+   (`cds/zc_tmm_pir_upd.ddls.txt`) - **API State = Released** (se
    marca desde ADT, no en el código fuente).
 6. **Behavior Definition de proyección**
-   (`cds/zc_pir_upd_queue.bdef.txt`) - expone `create`.
-7. **Function Module `Z_FM_UPDATE_INFORECORD`**
-   (`src/z_fm_update_inforecord.fugr.abap`) - objeto **Tier 2**, tipo de
+   (`cds/zc_tmm_pir_upd.bdef.txt`) - expone `create`.
+7. **Function Module `ZFM_TMM_PIR_UPD`**
+   (`src/zfm_tmm_pir_upd.fugr.abap`) - objeto **Tier 2**, tipo de
    procesamiento "Módulo de actualización" (no RFC). Contiene la lógica
    que antes tenía `ZCL_PUR_INFO_RECORD_UPD_T2` (leer `EINA`/`EINE`,
    armar `XEINA`/`XEINE`, `CALL FUNCTION 'ME_UPDATE_INFORECORD'`), y al
-   final actualiza `STATUS`/`ERROR_MESSAGE` en `ZPIR_UPD_QUEUE`.
+   final actualiza `STATUS`/`ERROR_MESSAGE` en `ZTMM_PIR_UPD`.
 8. **`ZCL_API_PUR_INFO_RECORD`** (modificado) - `UPDATE_INFO_RECORD`
    ahora hace `MODIFY ENTITIES OF zc_pir_upd_queue ENTITY ... CREATE`
    en vez de llamar a un objeto Tier 2 directo. Firma pública sin
@@ -656,7 +656,7 @@ secuencia.
 ### Eliminado
 
 - **`ZCL_PUR_INFO_RECORD_UPD_T2`** - su lógica se trasladó íntegra al
-  function module `Z_FM_UPDATE_INFORECORD`. Se elimina del repo para no
+  function module `ZFM_TMM_PIR_UPD`. Se elimina del repo para no
   duplicar código; debe eliminarse también en el sistema real.
 
 ### Pendiente de validar por Eli
@@ -664,11 +664,11 @@ secuencia.
 - Activar los objetos RAP nuevos en ADT (es normal que el quick-fix
   pida algún ajuste menor de sintaxis en objetos RAP creados por
   primera vez en este repo).
-- Marcar `ZC_PIR_UPD_QUEUE` (vista y behavior definition de proyección)
+- Marcar `ZC_TMM_PIR_UPD` (vista y behavior definition de proyección)
   con API State = Released.
-- Crear/usar el grupo de funciones Tier 2 para `Z_FM_UPDATE_INFORECORD`
+- Crear/usar el grupo de funciones Tier 2 para `ZFM_TMM_PIR_UPD`
   y marcarlo como "Módulo de actualización" en sus atributos.
 - Probar `UPSERT_INFO_RECORD` desde dentro de un behavior real (el
   mismo `ZI_PED_AUT_HEADER` que dio el dump) y confirmar que ya no
-  revienta, y que `SM13`/el contenido de `ZPIR_UPD_QUEUE` muestren el
+  revienta, y que `SM13`/el contenido de `ZTMM_PIR_UPD` muestren el
   update aplicado correctamente.

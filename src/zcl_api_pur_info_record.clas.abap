@@ -761,17 +761,17 @@ CLASS zcl_api_pur_info_record IMPLEMENTATION.
 
   METHOD update_info_record.
     " Se encola la solicitud via EML (MODIFY ENTITIES) contra nuestro
-    " propio BO RAP liberado ZC_PIR_UPD_QUEUE, en vez de llamar directo
+    " propio BO RAP liberado ZC_TMM_PIR_UPD, en vez de llamar directo
     " a un objeto Tier 2. Esto permite invocar este metodo desde
     " cualquier behavior (o fuera de uno) sin romper el ciclo
     " transaccional de RAP (ver BEHAVIOR_ILLEGAL_STATEMENT que daba la
     " llamada directa). A proposito NO se hace COMMIT ENTITIES aqui: el
     " guardado real (y la invocacion a ME_UPDATE_INFORECORD, dentro de
-    " ZBP_PIR_UPD_QUEUE=>SAVE) ocurre cuando quien orqueste la
+    " ZBP_TMM_PIR_UPD=>SAVE) ocurre cuando quien orqueste la
     " transaccion completa haga su propio commit - el llamador mismo,
     " si se usa standalone, o el behavior anidante, si se invoca desde
     " dentro de otro BO.
-    MODIFY ENTITIES OF zc_pir_upd_queue
+    MODIFY ENTITIES OF zc_tmm_pir_upd
       ENTITY PirUpdQueue
       CREATE
         FIELDS ( PurchasingInfoRecord PurchasingOrganization Plant Category

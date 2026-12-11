@@ -1,0 +1,7 @@
+projection;
+strict(2);
+
+define behavior for ZC_TMM_PIR_UPD alias PirUpdQueue
+{
+  use create;
+}
